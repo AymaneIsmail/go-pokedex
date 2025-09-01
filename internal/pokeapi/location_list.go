@@ -1,0 +1,56 @@
+package pokeapi
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"fmt"
+	)
+
+func (c *Client) ListLocations(pageURL *string) (LocationAreaResponse, error) {
+	url := baseURL + "/location-area"
+	if pageURL != nil {
+		url = *pageURL
+	}
+
+	if val, ok := c.cache.Get(url); ok {
+		locationsResp := LocationAreaResponse{}
+		err := json.Unmarshal(val, &locationsResp)
+		if err != nil {
+			return LocationAreaResponse{}, err
+		}
+
+		return locationsResp, nil
+	}
+
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return LocationAreaResponse{}, err
+	}
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return LocationAreaResponse{}, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return LocationAreaResponse{}, fmt.Errorf("Error: %s", resp.Status)
+	}
+
+
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return LocationAreaResponse{}, err
+	}
+
+	locationsResp := LocationAreaResponse{}
+	err = json.Unmarshal(data, &locationsResp)
+	if err != nil {
+		return LocationAreaResponse{}, err
+	}
+
+	c.cache.Add(url, data)
+
+	return locationsResp, nil
+}
